@@ -23,8 +23,8 @@ PART 1: FIREFOX
 PART 2: DISCORD PLUGIN
 Custom plugins need Vencord built from source, even if you already have it.
 
-EASY WAY: install Node.js (22 or newer) and Git, then double-click
-Plugin-Setup.bat. Or do it by hand:
+EASY WAY: install Node.js (22 or newer), then double-click
+Plugin-Setup.bat. Git is not needed. Or do it by hand (needs Git):
 Install Node.js (22 or newer) and Git first. Then in PowerShell:
 
     npm install -g pnpm

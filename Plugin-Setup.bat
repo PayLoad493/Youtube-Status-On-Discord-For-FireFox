@@ -7,7 +7,10 @@ set "DIR=%~1"
 if not defined DIR set "DIR=%USERPROFILE%\Vencord"
 set "SRC=%~dp0plugin\youtubeMusicStatus.desktop"
 set "DEST=%DIR%\src\userplugins\youtubeMusicStatus.desktop"
-set "REPO=https://github.com/PayLoad493/Youtube-Status-On-Discord-For-FireFox"
+set "RAW=https://raw.githubusercontent.com/PayLoad493/Youtube-Status-On-Discord-For-FireFox/main/plugin/youtubeMusicStatus.desktop"
+set "CURL=%SystemRoot%\System32\curl.exe"
+set "TAR=%SystemRoot%\System32\tar.exe"
+set "TMPDIR=%TEMP%\ytm-status-%RANDOM%%RANDOM%"
 
 echo This adds the YouTubeMusicStatus plugin to Vencord.
 echo Vencord folder: %DIR%
@@ -19,16 +22,17 @@ echo.
 choice /c YN /m "Continue"
 if errorlevel 2 goto end
 
-where git >nul 2>&1 || goto nogit
 where node >nul 2>&1 || goto nonode
 node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)" || goto nonode
+mkdir "%TMPDIR%" || goto failed
 
 rem This file was run on its own: get the plugin from GitHub
 if exist "%SRC%\index.tsx" goto havesrc
 echo Downloading the plugin...
-set "PKG=%TEMP%\ytm-status-%RANDOM%%RANDOM%"
-git clone --depth 1 %REPO% "%PKG%" || goto failed
-set "SRC=%PKG%\plugin\youtubeMusicStatus.desktop"
+set "SRC=%TMPDIR%\plugin"
+mkdir "%TMPDIR%\plugin" || goto failed
+"%CURL%" -fsSL -o "%TMPDIR%\plugin\index.tsx" "%RAW%/index.tsx" || goto failed
+"%CURL%" -fsSL -o "%TMPDIR%\plugin\native.ts" "%RAW%/native.ts" || goto failed
 
 :havesrc
 where pnpm >nul 2>&1 && goto havepnpm
@@ -39,7 +43,9 @@ where pnpm >nul 2>&1 || goto reopen
 :havepnpm
 if exist "%DIR%\package.json" goto copy
 echo Downloading Vencord...
-git clone https://github.com/Vendicated/Vencord "%DIR%" || goto failed
+"%CURL%" -fsSL -o "%TMPDIR%\vencord.zip" "https://github.com/Vendicated/Vencord/archive/refs/heads/main.zip" || goto failed
+if not exist "%DIR%" mkdir "%DIR%" || goto failed
+"%TAR%" -xf "%TMPDIR%\vencord.zip" -C "%DIR%" --strip-components=1 || goto failed
 
 :copy
 echo Adding the plugin...
@@ -49,7 +55,17 @@ copy /y "%SRC%\*" "%DEST%\" >nul || goto failed
 echo Building, this can take a minute...
 cd /d "%DIR%" || goto failed
 call pnpm install --frozen-lockfile || goto failed
-call pnpm build || goto failed
+
+rem Vencord's build asks Git for a version. Without Git, give it one by hand
+set "FLAGS="
+where git >nul 2>&1 || goto nogit
+if exist "%DIR%\.git" goto build
+:nogit
+set "VENCORD_HASH=nogit"
+set "VENCORD_REMOTE=Vendicated/Vencord"
+set "FLAGS=--disable-updater"
+:build
+call pnpm build %FLAGS% || goto failed
 
 echo.
 echo Built. The last step patches Discord. It closes Discord and ends any call.
@@ -66,26 +82,17 @@ goto end
 echo Discord was not changed. Run this again when you're ready.
 goto end
 
-:nogit
-echo Git is not installed.
-set "NEED=Git.Git"
-goto getit
-
 :nonode
 echo Node.js 22 or newer is needed.
-set "NEED=OpenJS.NodeJS.LTS"
-
-:getit
 where winget >nul 2>&1 || goto manual
-choice /c YN /m "Install %NEED% now"
+choice /c YN /m "Install Node.js now"
 if errorlevel 2 goto manual
-winget install -e --id %NEED% || goto failed
+winget install -e --id OpenJS.NodeJS.LTS || goto failed
 echo Installed. Close this window and run this file again.
 goto end
 
 :manual
-echo Get Git from https://git-scm.com and Node.js from https://nodejs.org
-echo Then run this file again.
+echo Get Node.js from https://nodejs.org then run this file again.
 goto end
 
 :reopen
