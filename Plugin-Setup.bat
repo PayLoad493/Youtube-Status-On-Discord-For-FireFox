@@ -7,13 +7,13 @@ set "DIR=%~1"
 if not defined DIR set "DIR=%USERPROFILE%\Vencord"
 set "SRC=%~dp0plugin\youtubeMusicStatus.desktop"
 set "DEST=%DIR%\src\userplugins\youtubeMusicStatus.desktop"
-if not exist "%SRC%\index.tsx" goto nofiles
+set "REPO=https://github.com/PayLoad493/Youtube-Status-On-Discord-For-FireFox"
 
 echo This adds the YouTubeMusicStatus plugin to Vencord.
 echo Vencord folder: %DIR%
 echo.
 echo  - Vencord is against Discord's terms of service.
-echo  - It downloads Vencord and pnpm if you don't have them.
+echo  - It downloads anything missing (Vencord, pnpm, the plugin).
 echo  - It asks again before closing Discord.
 echo.
 choice /c YN /m "Continue"
@@ -23,6 +23,14 @@ where git >nul 2>&1 || goto nogit
 where node >nul 2>&1 || goto nonode
 node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)" || goto nonode
 
+rem This file was run on its own: get the plugin from GitHub
+if exist "%SRC%\index.tsx" goto havesrc
+echo Downloading the plugin...
+set "PKG=%TEMP%\ytm-status-%RANDOM%%RANDOM%"
+git clone --depth 1 %REPO% "%PKG%" || goto failed
+set "SRC=%PKG%\plugin\youtubeMusicStatus.desktop"
+
+:havesrc
 where pnpm >nul 2>&1 && goto havepnpm
 echo Installing pnpm...
 call npm install -g --allow-scripts=pnpm pnpm || goto failed
@@ -58,16 +66,26 @@ goto end
 echo Discord was not changed. Run this again when you're ready.
 goto end
 
-:nofiles
-echo The "plugin" folder is missing. Unzip the whole package first.
-goto end
-
 :nogit
-echo Git is not installed. Get it from https://git-scm.com then run this again.
-goto end
+echo Git is not installed.
+set "NEED=Git.Git"
+goto getit
 
 :nonode
-echo Node.js 22 or newer is needed. Get it from https://nodejs.org then run this again.
+echo Node.js 22 or newer is needed.
+set "NEED=OpenJS.NodeJS.LTS"
+
+:getit
+where winget >nul 2>&1 || goto manual
+choice /c YN /m "Install %NEED% now"
+if errorlevel 2 goto manual
+winget install -e --id %NEED% || goto failed
+echo Installed. Close this window and run this file again.
+goto end
+
+:manual
+echo Get Git from https://git-scm.com and Node.js from https://nodejs.org
+echo Then run this file again.
 goto end
 
 :reopen
